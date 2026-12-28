@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Registre UCI estesa</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#3b3030;background:#fff8f7}*{box-sizing:border-box}
+body{margin:0;padding:20px;background:linear-gradient(180deg,#fff8f7 0%,#fff 42%)}.wrap{max-width:980px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:25px;margin:0;color:#a94f55}.sub{color:#8b7474;font-size:13px;margin-top:4px}
+button{border:0;border-radius:9px;padding:10px 14px;background:#c8757a;color:white;font-weight:650;cursor:pointer}button:hover{background:#b9656b}button:disabled{opacity:.45;cursor:not-allowed}button.alt{background:white;color:#a65359;border:1px solid #e8c9ca}
+.card{background:white;border:1px solid #f0dede;border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 2px 8px #6c30300b}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:#fff1f0;border:1px solid #f6e2e1;border-radius:10px;padding:12px}.stat b{font-size:23px;display:block;color:#a94f55}
+.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}.tabs button{background:#fff0ef;color:#94545a}.tabs button.active{background:#c8757a;color:white}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field{display:flex;flex-direction:column;gap:5px}.field label{font-size:12px;font-weight:650;color:#80696a}
+input,select{width:100%;padding:10px;border:1px solid #e6cccc;border-radius:8px;background:#fff;font:inherit;color:#3b3030}input:focus,select:focus{outline:2px solid #e7b5b7;outline-offset:1px}input[readonly]{background:#fff5f4;color:#a65359}
+.actions{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:16px}.record{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #f3e5e4;padding:12px 0}
+.note{font-size:12px;color:#8b7474;line-height:1.5}.hidden{display:none!important}
+@media(max-width:600px){body{padding:12px}.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,1fr)}.stat{padding:8px}.stat b{font-size:19px}}
+</style></head><body><main class="wrap">
+<header class="top"><div><h1>Registre UCI estesa</h1><div class="sub">Formulari de recollida i seguiment de dades</div></div><span class="sub">Prototip · Versió 1.1</span></header>
+<section class="card stats"><div class="stat"><span class="sub">Registres</span><b id="count">0</b></div><div class="stat"><span class="sub">En curs</span><b id="open">0</b></div><div class="stat"><span class="sub">Dies totals</span><b id="days">0</b></div></section>
+<div class="top"><div><button id="new">＋ Nou registre</button> <button class="alt" id="listbtn">Veure registres</button></div><button id="export">↓ Exportar Excel (CSV)</button></div>
+<section class="card" id="editor"><div class="tabs" id="tabs"></div><h2 id="heading" style="font-size:18px;margin:8px 0 14px"></h2><div class="grid" id="fields"></div><div class="actions"><button class="alt" id="prev">← Anterior</button><button id="next">Següent →</button></div><div class="actions"><button class="alt" id="clear">Netejar</button><button id="save">Guardar registre</button></div></section>
+<section class="card hidden" id="listing"><div class="top"><h2 style="font-size:18px">Registres guardats</h2><button class="alt" id="back">Tornar</button></div><input id="search" placeholder="Cercar per codi d’episodi o diagnòstic"><div id="records"></div></section>
+<p class="note">PROTOTIP DE PROVA: les dades es desen només al navegador d’aquest dispositiu i NO es comparteixen amb la resta de l’equip. No introdueixis dades reals de pacients. Per a ús compartit cal publicar-ho en un entorn autoritzat i connectar-ho a una base de dades segura del centre.</p><div class="note" id="msg"></div>
+</main><script>
+const S=[
+['Dades del pacient',[['Codi d’episodi','text'],['Edat','number'],['Sexe','select','Dona|Home|Altres|No consta'],['Tipus de pacient','text'],['Diagnòstic','text'],["Lloc d'activació",'text']]],
+['Activació i valoracions',[['Data activació','date'],['Hora activació','time'],["Tipus d'activació",'text'],['Activació ERR','yn'],['VMI perllongada','yn'],['Traqueostomia','yn'],['Miopatia','yn'],['Estada > 7 dies','yn'],["Càrrega d'infermeria (pacient complex)",'yn'],['Decisió equip UCI','yn'],['Valoració mèdica','yn'],['Valoració infermera','yn'],['Valoració conjunta','yn']]],
+['Suport orgànic',[['20. Té suport orgànic?','yn'],['20.1 DVA','yn'],['20.2 Antibiòtic (ATB)','yn'],['20.3 Fluids','yn'],['20.4 Hemoderivats','yn']]],
+['Tècniques',[['21. Té tècniques?','yn'],['21.1 OAF','yn'],['21.2 VNI','yn'],['21.3 CVP','yn'],['21.4 CVC','yn'],['21.5 IOT (activació ACR)','yn'],['21.6 Recanulació traqueo','yn']]],
+['Proves complementàries',[['Proves complementàries','yn'],['GSA','yn'],['GSV','yn'],['Analítica','yn'],['Rx','yn'],['TC','yn'],['DIVAS','yn']]],
+['Cures infermeres',[['Cures infermeres','yn'],['Maneig via aèria','yn'],['Control HMD','yn'],['Suport intervencions / cures infermeres','yn'],['Vigilància NRL','yn'],['Control signes de sepsi','yn'],['Control risc hemorràgia','yn'],['Maneig disfàgia','yn'],['Control hídric i metabòlic','yn'],['Control ritme deposicional','yn'],['Suport medicació / consultes','yn']]],
+['Evolució i ingressos',[['Trasllat semicrítics','yn'],['Data ingrés semicrítics','date'],['Hora ingrés semicrítics','time'],['Ingrés crítics','yn'],['Data ingrés crítics','date'],['Hora decisió ingrés UCI','time'],['Hora real ingrés crítics','time'],['Reingrés crítics','yn']]],
+['Tancament',[['Data alta UCI estesa','date'],['Torn alta UCI estesa','select','Matí|Tarda|Nit'],['Èxitus','yn'],['Data èxitus','date'],['Data alta hospitalària','date'],["Destinació a l'alta",'text'],['Dies de seguiment','computed']]]
+];
+const $=id=>document.getElementById(id), cols=S.flatMap(x=>x[1].map(f=>f[0])), key='uci_estesa_records_v1';let data=[];try{data=JSON.parse(localStorage.getItem(key)||'[]')}catch(e){}let f={},page=0,edit=null;
+function saveStore(){try{localStorage.setItem(key,JSON.stringify(data));return true}catch(e){$('msg').textContent='No s’han pogut desar les dades.';return false}}
+function days(){if(!f['Data activació']||!f['Data alta UCI estesa'])return '';return Math.max(0,Math.round((new Date(f['Data alta UCI estesa']+'T12:00')-new Date(f['Data activació']+'T12:00'))/86400000))}
+function read(){document.querySelectorAll('[data-k]').forEach(x=>f[x.dataset.k]=x.value);f['Dies de seguiment']=days()}
+function render(){ $('tabs').innerHTML=S.map((s,i)=>`<button class="${i===page?'active':''}" data-p="${i}">${i+1}. ${s[0]}</button>`).join('');$('heading').textContent=S[page][0];$('fields').innerHTML=S[page][1].map(([n,t,o])=>{let v=t==='computed'?days():(f[n]||'');let inp=t==='yn'?`<select data-k="${n}"><option value="">Selecciona…</option><option ${v==='Sí'?'selected':''}>Sí</option><option ${v==='No'?'selected':''}>No</option></select>`:t==='select'?`<select data-k="${n}"><option value="">Selecciona…</option>${o.split('|').map(z=>`<option ${v===z?'selected':''}>${z}</option>`).join('')}</select>`:`<input ${t==='computed'?'readonly':''} ${t==='computed'?'':`data-k="${n}"`} type="${t==='computed'?'text':t}" value="${v}" placeholder="${t==='computed'?'Calculat automàticament':''}">`;return `<div class="field"><label>${n}</label>${inp}</div>`}).join('');$('prev').disabled=page===0;$('next').textContent=page===S.length-1?'Finalitzar →':'Següent →';stats()}
+function stats(){$('count').textContent=data.length;$('open').textContent=data.filter(x=>!x['Data alta UCI estesa']).length;$('days').textContent=data.reduce((a,x)=>a+(+x['Dies de seguiment']||0),0)}
+$('tabs').onclick=e=>{let b=e.target.closest('[data-p]');if(b){read();page=+b.dataset.p;render()}};$('fields').oninput=e=>{if(e.target.dataset.k){f[e.target.dataset.k]=e.target.value;if(['Data activació','Data alta UCI estesa'].includes(e.target.dataset.k)){let c=$('fields').querySelector('[readonly]');if(c)c.value=days()}}};$('fields').onchange=read;
+$('prev').onclick=()=>{read();page=Math.max(0,page-1);render()};$('next').onclick=()=>{read();page=Math.min(S.length-1,page+1);render()};
+function blank(){f={};edit=null;page=0;render();$('msg').textContent='';}
+// El codi d’episodi es pot introduir manualment; no s’utilitza cap identificador hospitalari.
+$('new').onclick=()=>{blank();$('listing').classList.add('hidden');$('editor').classList.remove('hidden')};$('clear').onclick=()=>{if(confirm('Buidar el formulari?'))blank()};
+$('save').onclick=()=>{read();if(!f['Codi d’episodi']){alert('Introdueix el codi d’episodi.');page=0;render();return}let r={...f,_id:edit||String(Date.now())},i=data.findIndex(x=>x._id===r._id);if(i<0)data.push(r);else data[i]=r;if(saveStore()){blank();$('msg').textContent='Registre guardat.'}};
+function showList(){$('editor').classList.add('hidden');$('listing').classList.remove('hidden');draw()}$('listbtn').onclick=showList;$('back').onclick=()=>{$('listing').classList.add('hidden');$('editor').classList.remove('hidden')};$('search').oninput=draw;
+function draw(){let q=$('search').value.toLowerCase(),a=data.filter(r=>[r['Codi d’episodi'],r['Diagnòstic']].some(v=>String(v||'').toLowerCase().includes(q)));$('records').innerHTML=a.length?a.map(r=>`<div class="record"><div><b>${r['Codi d’episodi']||'Sense codi'}</b><div class="sub">${r['Diagnòstic']||''} · ${r['Dies de seguiment']||'—'} dies</div></div><div><button class="alt" data-e="${r._id}">Editar</button> <button class="alt" data-d="${r._id}">×</button></div></div>`).join(''):'<p class="sub">No hi ha registres.</p>'}
+$('records').onclick=e=>{let b=e.target.closest('button');if(!b)return;let r=data.find(x=>x._id===(b.dataset.e||b.dataset.d));if(b.dataset.e){f={...r};edit=r._id;page=0;render();$('listing').classList.add('hidden');$('editor').classList.remove('hidden')}else if(confirm('Eliminar registre?')){data=data.filter(x=>x!==r);saveStore();draw();stats()}};
+$('export').onclick=()=>{let csv=[cols.join(';'),...data.map(r=>cols.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(';'))].join('\r\n'),blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='registre_UCI_estesa.csv';a.click();URL.revokeObjectURL(url)};
+render();
+</script></body></html>
